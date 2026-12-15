@@ -17,6 +17,6 @@ jobs:
   hivemind_e2e:
     uses: OpenVoiceOS/gh-automations/.github/workflows/build-tests.yml@dev
     with:
-      python_versions: '["3.10", "3.11", "3.12", "3.13"]'
+      python_versions: '["3.11", "3.12", "3.13"]'
       install_extras: 'e2e'
       test_path: 'tests/e2e/'

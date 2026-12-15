@@ -42,7 +42,7 @@ for the full-loop follow-up test noted in `tests/e2e/test_bridge_hivemind_e2e.py
 - The bot's **login (email)**, **password**, server **host**, and a **channel**
   the bot is a member of.
 - A running **HiveMind hub** (`hivemind-core`) you can reach.
-- Python 3.10+. Deps: `hivemind-bus-client`, `mattermostdriver`, `ovos-utils`,
+- Python 3.11+. Deps: `hivemind-bus-client`, `mattermostdriver`, `ovos-utils`,
   `ovos-bus-client`.
 
 ## 3. Register the bridge on the hub
