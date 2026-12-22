@@ -141,9 +141,42 @@ def test_the_echo_example_runs_its_own_bot():
     from unittest.mock import patch
 
     example = Path(__file__).parents[1] / "examples" / "echobot.py"
-    with patch("mattermost_bridge.mmost.Driver") as driver:
+    with patch("mattermost_bridge.mmost.Driver") as driver, \
+            patch("mattermost_bridge.mmost.MMostBot.listen") as listen:
         bot = runpy.run_path(str(example))["bot"]
         bot.handle_direct_message("hello", "@alice", "chan123")
-    driver.return_value.login.assert_called_once_with()
+    listen.assert_called_once_with()
     driver.return_value.posts.create_post.assert_called_once_with(
         options={"channel_id": "chan123", "message": "hello"})
+
+
+def test_the_command_ends_when_the_listener_ends():
+    """A refused Mattermost login must not leave a process that does nothing."""
+    import threading
+    from unittest.mock import patch
+
+    import pytest
+    from mattermost_bridge import HiveMindMattermostBridge, __main__
+
+    bridge = HiveMindMattermostBridge(bot=MagicMock(), client=MagicMock())
+    ends = threading.Event()
+    bridge.bot.listen = ends.wait
+    bridge.start()
+    argv = ["prog", "--mail", "m", "--pswd", "p", "--url", "chat.example.com"]
+    threading.Timer(0.5, ends.set).start()
+    with patch("sys.argv", argv), \
+            patch.object(__main__, "connect_mattermost_to_hivemind", return_value=bridge), \
+            pytest.raises(SystemExit) as end:
+        __main__.main()
+    assert ends.is_set()
+    assert end.value.code == "the Mattermost listener stopped"
+
+
+def test_stop_ends_the_mattermost_listener():
+    from mattermost_bridge import HiveMindMattermostBridge
+
+    bridge = HiveMindMattermostBridge(bot=MagicMock(), client=MagicMock())
+    bridge.start()
+    bridge.stop()
+    bridge.bot.stop.assert_called_once_with()
+    bridge.client.close.assert_called_once_with()

@@ -4,6 +4,7 @@ HiveMind identity (key/password/host/port) defaults to the values stored by
 ``hivemind-client set-identity``; flags override them.
 """
 import argparse
+import sys
 
 from ovos_utils.log import LOG
 
@@ -32,7 +33,8 @@ def main():
     parser.add_argument("--pswd", required=True,
                         help="Mattermost bot account password")
     parser.add_argument("--url", required=True,
-                        help="Mattermost server host (no scheme, e.g. chat.example.com)")
+                        help="Mattermost server: a host name (https on port 443), "
+                             "or a URL such as https://chat.example.com:8443")
     parser.add_argument("--tag", dest="tags", action="append", default=None,
                         help="tag that triggers the bot (repeatable, default: @bot)")
     # HiveMind
@@ -54,7 +56,7 @@ def main():
     if host and not host.startswith("ws://") and not host.startswith("wss://"):
         host = "ws://" + host
 
-    connect_mattermost_to_hivemind(
+    bridge = connect_mattermost_to_hivemind(
         mail=args.mail, pswd=args.pswd, url=args.url, tags=args.tags,
         key=args.key, password=args.password, host=host, port=args.port,
         self_signed=args.self_signed, lang=args.lang,
@@ -62,9 +64,8 @@ def main():
 
     LOG.info("bridge running; press Ctrl-C to stop")
     try:
-        import time
-        while True:
-            time.sleep(1)
+        bridge.listener.join()
+        sys.exit("the Mattermost listener stopped")
     except KeyboardInterrupt:
         LOG.info("shutting down")
 

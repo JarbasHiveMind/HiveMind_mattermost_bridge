@@ -80,6 +80,7 @@ class HiveMindMattermostBridge:
             self_signed=self_signed,
             identity=identity or NodeIdentity(app_name="mattermost-bridge"),
         )
+        self.listener = None
         self._started = False
 
     # ------------------------------------------------------------------
@@ -97,13 +98,14 @@ class HiveMindMattermostBridge:
                                self.handle_intent_failure)
         LOG.info("== connected to HiveMind")
         # MMostBot.listen() blocks on the driver websocket loop -> daemon it
-        create_daemon(self.bot.listen)
+        self.listener = create_daemon(self.bot.listen)
         LOG.info("== listening to Mattermost")
         self._started = True
 
     def stop(self) -> None:
         if not self._started:
             return
+        self.bot.stop()
         try:
             self.client.close()
         except Exception:

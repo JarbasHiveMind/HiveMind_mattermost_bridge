@@ -22,11 +22,8 @@ RUN chmod +x /usr/local/bin/wait-for-creds.sh
 ENV HIVEMIND_HOST=ws://hub \
     HIVEMIND_PORT=5678 \
     HIVEMIND_LANG=en-us \
-    MATTERMOST_URL=mattermost \
+    MATTERMOST_URL=http://mattermost:8065 \
     MATTERMOST_TAG=@hivemind_bridge_bot \
-    MMOST_SCHEME=http \
-    MMOST_PORT=8065 \
-    MMOST_VERIFY=0 \
     CREDS_DIR=/creds
 
 ENTRYPOINT ["/usr/local/bin/wait-for-creds.sh", "mattermost", "--"]
