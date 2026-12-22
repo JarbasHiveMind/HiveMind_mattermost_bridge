@@ -9,7 +9,7 @@ see: ../readme.md
 
 With this bridge, the users of a Mattermost channel talk to a HiveMind server.
 
-> **The bridge does not receive Mattermost messages.** The listener thread stops at start with `RuntimeError: There is no current event loop` ([issue 50](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/issues/50)). The steps in these pages set up the bridge, but no message reaches the server until that defect is repaired.
+> **Known defects: the bridge does not receive Mattermost messages.** The listener thread has no event loop ([issue 50](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/issues/50)). The driver also makes a server-side TLS context for the event connection ([issue 54](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/issues/54)). While these issues are open, no message reaches the server.
 
 ## Quickstart
 

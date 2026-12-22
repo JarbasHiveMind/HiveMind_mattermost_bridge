@@ -46,12 +46,13 @@ sequenceDiagram
     U->>B: post with a tag, or direct message
     B->>S: recognizer_loop:utterance (context channel, user)
     S->>B: speak (context channel, user)
-    B->>U: @sender , reply
+    B->>U: @@sender , reply
 ```
 
 - The bridge takes a channel post that contains a tag, and removes the tag from the text.
 - The bridge takes a direct message without a tag. This works only for some users ([issue 51](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/issues/51)).
 - The bridge ignores the posts of its own account.
+- The reply is `@`, then the sender name, then ` , ` and the text. Mattermost sends the sender name with `@`, so the reply starts with `@@` ([issue 55](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/issues/55)).
 - The utterance has the session id `mattermost-<channel id>`.
 - On `hive.complete_intent_failure`, the bridge posts `I don't know how to answer that`.
 - When a user joins a channel of the bot, the bot posts `hello @<user>`.

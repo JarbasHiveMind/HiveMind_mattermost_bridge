@@ -9,13 +9,13 @@ see: docs/index.md
 
 This bridge connects a [Mattermost](https://mattermost.com) account to a [HiveMind](https://github.com/JarbasHiveMind/HiveMind-core) server (`hivemind-core`). A user mentions the bot in a channel. The bridge sends the text to the server, and posts the spoken reply in the same channel. The bridge is a HiveMind satellite.
 
-> **The bridge does not receive Mattermost messages.** The listener thread stops at start with `RuntimeError: There is no current event loop` ([issue 50](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/issues/50)). The steps in these pages set up the bridge, but no message reaches the server until that defect is repaired.
+> **Known defects: the bridge does not receive Mattermost messages.** The listener thread has no event loop ([issue 50](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/issues/50)). The driver also makes a server-side TLS context for the event connection ([issue 54](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/issues/54)). While these issues are open, no message reaches the server.
 
 ![The bridge logo](./mattermost.png)
 
 ## Requirements
 
-- Python 3.10, 3.11, 3.12 or 3.13.
+- Python 3.10 or later.
 - A `hivemind-core` server that the bridge can reach.
 - A Mattermost server with HTTPS on port 443, and a user account for the bot. See [Mattermost account](docs/account.md).
 

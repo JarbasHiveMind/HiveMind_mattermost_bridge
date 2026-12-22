@@ -11,27 +11,21 @@ The bridge logs in to Mattermost with a login and a password. This page tells yo
 
 ## The account
 
-Make a user account for the bot, with an email address or a login and a password. The bridge does not log in with an access token, so a Mattermost bot account without a password does not work. Add the account to each channel where it must answer.
+Make a user account for the bot, with an email address or a login and a password. The bridge does not log in with an access token, so a Mattermost bot account without a password does not work. Add the account to the team, and to each channel where it must answer.
 
 ## The server
 
-The bridge connects with `https` on port 443 and checks the certificate. You cannot change these values ([issue 52](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/issues/52)). Give `--url` as the host name only, for example `chat.example.com`.
+The bridge connects with `https` on port 443 and checks the certificate. The bridge has no option for these values ([issue 52](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/issues/52)). Give `--url` as the host name only, for example `chat.example.com`.
 
 ## Check the login
 
-`MMostBot` runs without a HiveMind server. On the main thread it receives events, so this script tests the login:
+This script tests only the login call. It receives no events and needs no HiveMind server.
 
 ```python
 from mattermost_bridge.mmost import MMostBot
 
-class EchoBot(MMostBot):
-    def handle_direct_message(self, message, sender, channel_id):
-        self.send_message(channel_id, message)
-
-    def handle_mention(self, message, sender, channel_id):
-        self.send_message(channel_id, message)
-
-EchoBot("bot@example.com", "<bot password>", "chat.example.com", tags=["@bot"]).listen()
+bot = MMostBot("bot@example.com", "<bot password>", "chat.example.com")
+print(bot.driver.login()["username"])
 ```
 
 ## Who can reach the server

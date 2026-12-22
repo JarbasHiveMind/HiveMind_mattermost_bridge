@@ -9,9 +9,17 @@ see: configuration.md
 
 Each section starts with what you see.
 
+## `HiveMind refused this identity: invalid api key`
+
+The access key is wrong, or the server does not know it. Give the bridge the access key that `add-client` printed for it. `hivemind-core list-clients` on the server lists the registered clients.
+
 ## `There is no current event loop in thread`
 
 The listener thread of the bridge stopped, and the bridge receives nothing ([issue 50](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/issues/50)). The process continues to run.
+
+## `Cannot create a client socket with a PROTOCOL_TLS_SERVER context`
+
+The driver cannot open the event connection over TLS, and the bridge receives nothing ([issue 54](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/issues/54)).
 
 ## The Mattermost login fails
 
@@ -35,10 +43,10 @@ The server must allow `recognizer_loop:utterance` for the client. See [Server se
 
 ## The server refuses the client key
 
-The server records the key of a client on the first connection. A client with a new identity file has a new key. Remove the recorded key on the server, then start the bridge again:
+The server records the key of a client on the first connection. A client with a new identity file has a new key. Remove the recorded key on the server, then start the bridge again. `hivemind-core list-clients` shows the node ID of the client:
 
 ```bash
-hivemind-core reset-noise-pin 1
+hivemind-core reset-noise-pin "<node id>"
 ```
 
 ## The client refuses the server key

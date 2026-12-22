@@ -9,7 +9,7 @@ see: configuration.md
 
 This page takes you from a server with no clients to a running bridge.
 
-> **The bridge does not receive Mattermost messages.** The listener thread stops at start with `RuntimeError: There is no current event loop` ([issue 50](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/issues/50)). The steps in these pages set up the bridge, but no message reaches the server until that defect is repaired.
+> **Known defects: the bridge does not receive Mattermost messages.** The listener thread has no event loop ([issue 50](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/issues/50)). The driver also makes a server-side TLS context for the event connection ([issue 54](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/issues/54)). While these issues are open, no message reaches the server.
 
 ## Example
 
@@ -52,10 +52,10 @@ hivemind-mattermost-bridge \
 
 2. Add the client with `add-client`, as in the example. A client can send only the message types that the server allows. The bridge sends one type, `recognizer_loop:utterance`.
 
-   For a client that exists, give the node ID or the access key. The server does not accept the client name here:
+   For a client that exists, give its node ID or its access key. `add-client` prints the node ID, and `hivemind-core list-clients` shows it. The server does not accept the client name here:
 
    ```bash
-   hivemind-core allow-msg recognizer_loop:utterance 1
+   hivemind-core allow-msg recognizer_loop:utterance "<node id>"
    ```
 
    If you give your own `--password` to `add-client`, make it long. The server refuses a password that is easy to guess.

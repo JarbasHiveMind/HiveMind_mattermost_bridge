@@ -10,7 +10,8 @@
 | `mattermost_bridge/__main__.py` | `hivemind-mattermost-bridge` command |
 | `mattermost_bridge/mmost.py` | `MMostBot`: `mattermostdriver` login and events |
 | `tests/` | Unit tests; `tests/e2e/` runs a real `hivemind-core` in the test process |
-| `examples/echobot.py`, `Dockerfile`, `wait-for-creds.sh` | Echo script and container image |
+| `examples/echobot.py` | Script that makes an `MMostBot`; it does not use its `EchoBot` class (issue 56) |
+| `Dockerfile`, `wait-for-creds.sh` | Container image |
 | `docs/index.md` | Reading order of the user docs |
 
 ## Setup and test
@@ -27,7 +28,7 @@ uv venv && uv pip install --python .venv/bin/python --prerelease=allow -e ".[tes
 - `MMostBot.listen` runs in a daemon thread. Test a change to it in a real thread, not only with a mock driver.
 - The identity uses the application name `mattermost-bridge`.
 - The server controls which message types the client can send. The bridge sends only `recognizer_loop:utterance`.
-- Post the server answer with only the `@sender` prefix.
+- Post the server answer with only the `@` and sender name prefix. The doubled `@` is issue 55.
 
 ## Pull requests
 
