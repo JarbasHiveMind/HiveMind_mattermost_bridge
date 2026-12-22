@@ -1,13 +1,42 @@
 from mattermostdriver import Driver
+from mattermostdriver.websocket import Websocket
 from ovos_utils.log import LOG
+import asyncio
 import logging
 import json
+import ssl
+import websockets
 
 
 logging.getLogger("urllib3.connectionpool").setLevel("WARNING")
 logging.getLogger("asyncio").setLevel("WARNING")
 logging.getLogger("websockets.client").setLevel("WARNING")
 logging.getLogger("websockets.protocol").setLevel("WARNING")
+
+
+class MMostWebsocket(Websocket):
+    """Driver websocket with a client-side TLS context.
+
+    The context that mattermostdriver makes is for the server side of TLS,
+    and Python refuses to open a client connection with it.
+    """
+
+    async def connect(self, event_handler):
+        tls = self.options["scheme"] == "https"
+        url = "{}://{}:{}{}/websocket".format("wss" if tls else "ws",
+                                              self.options["url"],
+                                              self.options["port"],
+                                              self.options["basepath"])
+        context = ssl.create_default_context() if tls else None
+        self._alive = True
+        while self._alive:
+            try:
+                async with websockets.connect(url, ssl=context) as websocket:
+                    await self._authenticate_websocket(websocket, event_handler)
+                    await self._start_loop(websocket, event_handler)
+            except Exception as e:
+                LOG.warning(f"Mattermost websocket stopped: {e!r}")
+                await asyncio.sleep(self.options["keepalive_delay"])
 
 
 class MMostBot:
@@ -29,7 +58,9 @@ class MMostBot:
 
     def listen(self):
         self.driver.login()
-        self.driver.init_websocket(self.event_handler)
+        # init_websocket needs an event loop, and only the main thread has one
+        asyncio.set_event_loop(asyncio.new_event_loop())
+        self.driver.init_websocket(self.event_handler, MMostWebsocket)
 
     async def event_handler(self, event):
         event = json.loads(event)
@@ -78,7 +109,7 @@ class MMostBot:
         user_data = self.driver.users.get_user(user_id=user_id)
         username = user_data["username"]
 
-        if channel_name == self.user_id + "__" + user_id:
+        if channel_data["type"] == "D":
             LOG.info(username + " is typing a direct message")
         else:
             LOG.info(username + " is typing a message in channel: " + channel_name)
@@ -94,7 +125,7 @@ class MMostBot:
         channel_data = self.driver.channels.get_channel(channel_id)
         channel_name = channel_data["name"]
 
-        if channel_name == self.user_id + "__" + user_id:
+        if channel_data["type"] == "D":
             # direct_message
             if user_id != self.user_id:
                 self.on_direct_message(event)
@@ -151,6 +182,9 @@ class MMostBot:
         sender = event["data"]["sender_name"]
         msg = post["message"]
         channel_id = post["channel_id"]
+
+        for tag in self.tags:
+            msg = msg.replace(tag, "")
 
         LOG.info("Direct Message from: " + sender)
         LOG.info("Message: " + msg)
