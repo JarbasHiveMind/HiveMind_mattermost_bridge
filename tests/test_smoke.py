@@ -133,3 +133,17 @@ def test_inbound_messages_get_distinct_per_channel_sessions():
     assert sid1 == "mattermost-chan1"
     assert sid2 == "mattermost-chan2"
     assert sid1 != sid2
+
+
+def test_the_echo_example_runs_its_own_bot():
+    import runpy
+    from pathlib import Path
+    from unittest.mock import patch
+
+    example = Path(__file__).parents[1] / "examples" / "echobot.py"
+    with patch("mattermost_bridge.mmost.Driver") as driver:
+        bot = runpy.run_path(str(example))["bot"]
+        bot.handle_direct_message("hello", "@alice", "chan123")
+    driver.return_value.login.assert_called_once_with()
+    driver.return_value.posts.create_post.assert_called_once_with(
+        options={"channel_id": "chan123", "message": "hello"})
