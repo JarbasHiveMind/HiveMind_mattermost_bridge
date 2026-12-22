@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.6a1](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/tree/0.2.6a1) (2026-12-22)
+
+[Full Changelog](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/compare/0.2.5a1...0.2.6a1)
+
+**Merged pull requests:**
+
+- fix: receive Mattermost messages, direct messages from any user [\#57](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/pull/57) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.2.5a1](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/tree/0.2.5a1) (2026-11-27)
 
 [Full Changelog](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/compare/0.2.4a2...0.2.5a1)
@@ -50,19 +58,19 @@
 
 ## [0.2.3a1](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/tree/0.2.3a1) (2026-09-01)
 
-[Full Changelog](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/compare/0.2.2a7...0.2.3a1)
+[Full Changelog](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/compare/0.2.2a6...0.2.3a1)
 
 **Merged pull requests:**
 
 - fix\(deps\): raise floor pins to the proven HiveMind stack [\#36](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/pull/36) ([JarbasAl](https://github.com/JarbasAl))
 
-## [0.2.2a7](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/tree/0.2.2a7) (2026-08-15)
-
-[Full Changelog](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/compare/0.2.2a6...0.2.2a7)
-
 ## [0.2.2a6](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/tree/0.2.2a6) (2026-08-15)
 
-[Full Changelog](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/compare/0.2.2a5...0.2.2a6)
+[Full Changelog](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/compare/0.2.2a7...0.2.2a6)
+
+## [0.2.2a7](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/tree/0.2.2a7) (2026-08-15)
+
+[Full Changelog](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/compare/0.2.2a5...0.2.2a7)
 
 **Merged pull requests:**
 
