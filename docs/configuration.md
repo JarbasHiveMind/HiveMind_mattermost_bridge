@@ -1,40 +1,78 @@
-# Configuration & Credentials Reference
+# Configuration
+<!-- agent-hint
+covers: each option of the command, which messages the bridge takes and what it posts
+source: mattermost_bridge/__main__.py, mattermost_bridge/__init__.py, mattermost_bridge/mmost.py
+generated: no
+verify: for f in $(grep -ohE -- "--[a-z][a-z-]*" docs/configuration.md | sort -u); do grep -qF -- "\"$f\"" mattermost_bridge/__main__.py || case $f in --app|--shared|--name|--allow|--allow-weak-password|--access-key|--prerelease|--key|--password|--host|--port|--publish) ;; *) exit 1;; esac; done
+see: troubleshooting.md
+-->
 
-The bridge needs Mattermost bot credentials and a HiveMind access key, passed as flags to the `hivemind-mattermost-bridge` console script (HiveMind identity flags fall back to `hivemind-client --app mattermost-bridge set-identity`).
+This page lists the options of `hivemind-mattermost-bridge` and tells you how a message moves through the bridge. `python -m mattermost_bridge` runs the same command.
 
-## Mattermost credentials
+## Example
 
-| Flag | Meaning |
-| --- | --- |
-| `--mail` | The bot account's login (email). |
-| `--pswd` | The bot account's password. |
-| `--url` | The Mattermost server host, without a scheme (for example `chat.example.com`). The driver connects over HTTPS on port 443. |
-| `--tag` | Trigger tag (repeatable). A channel post containing any tag is treated as a mention; the tag is stripped before forwarding. Default `@bot`. |
+```bash
+hivemind-mattermost-bridge \
+  --mail bot@example.com --pswd "<bot password>" --url chat.example.com \
+  --tag @bot --tag @assistant \
+  --key "<access key>" --password "<password>" --host 192.168.1.100 --port 5678 \
+  --lang en-us
+```
 
-Direct messages to the bot are always forwarded regardless of tags.
+## Options
 
-## HiveMind credentials
+| Option | Default | Effect |
+| :--- | :--- | :--- |
+| `--mail` | required | Login of the bot account |
+| `--pswd` | required | Password of the bot account |
+| `--url` | required | Host of the Mattermost server, without a scheme |
+| `--tag` | `@bot` | Text that triggers the bot. Repeat it for more tags |
+| `--key` | identity file | HiveMind access key |
+| `--password` | identity file | HiveMind password |
+| `--host` | identity file | Server host. The command adds `ws://` when the value has no scheme |
+| `--port` | `5678` | Server port |
+| `--self-signed` | off | Accept a self-signed certificate of the HiveMind server |
+| `--lang` | `en-us` | Language of the utterances |
 
-| Flag | Meaning | Default |
-| --- | --- | --- |
-| `--host` | HiveMind hub host (e.g. `ws://127.0.0.1`). | from identity file |
-| `--port` | HiveMind hub port. | `5678` |
-| `--key` | HiveMind access key from `hivemind-core add-client`. | from identity file |
-| `--password` | HiveMind password. | from identity file |
-| `--self-signed` | Accept self-signed SSL certificates. | off |
+The identity file is `~/.config/hivemind/mattermost-bridge/_identity.json`. If it does not exist and the shared `~/.config/hivemind/_identity.json` exists, the bridge reads the shared file.
 
-## Reply routing
+## Message flow
 
-When the bridge forwards a message it tags the HiveMind context with:
+```mermaid
+sequenceDiagram
+    participant U as Mattermost user
+    participant B as Bridge
+    participant S as hivemind-core
+    U->>B: post with a tag, or direct message
+    B->>S: recognizer_loop:utterance (context channel, user)
+    S->>B: speak (context channel, user)
+    B->>U: @sender , reply
+```
 
-- `channel` — the Mattermost channel id
-- `user.mattermost_username` — the sender's username
+- The bridge takes a channel post that contains a tag, and removes the tag from the text.
+- The bridge takes a direct message without a tag. This works only for some users ([issue 51](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/issues/51)).
+- The bridge ignores the posts of its own account.
+- The utterance has the session id `mattermost-<channel id>`.
+- On `hive.complete_intent_failure`, the bridge posts `I don't know how to answer that`.
+- When a user joins a channel of the bot, the bot posts `hello @<user>`.
 
-The hub echoes these on its `speak` reply, and the bridge uses them to post the answer (prefixed with `@username`) back to the originating channel. A `speak` reply missing the `channel` context is dropped.
+## Python use
 
-## Trigger and dispatch flow
+`start()` connects to the server and starts the listener in a thread. The connection fails after 10 handshake attempts. The `handshake_max_retries` argument changes that number.
 
-1. The bot's websocket receives a `posted` event.
-2. If the post is a direct message to the bot, it is forwarded.
-3. Otherwise, if the post contains a trigger tag, it is treated as a mention and forwarded with the tag stripped.
-4. Posts from the bot itself are ignored.
+```python
+import time
+from mattermost_bridge import HiveMindMattermostBridge
+
+bridge = HiveMindMattermostBridge(
+    mail="bot@example.com", pswd="<bot password>", url="chat.example.com",
+    tags=["@bot"], key="<access key>", password="<password>",
+    host="ws://192.168.1.100", port=5678,
+)
+bridge.start()
+while True:
+    time.sleep(1)
+```
+
+---
+[← Server setup](setup.md) · [Home](index.md) · [Troubleshooting →](troubleshooting.md)
