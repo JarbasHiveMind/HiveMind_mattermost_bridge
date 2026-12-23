@@ -26,7 +26,7 @@ uv venv && uv pip install --python .venv/bin/python --prerelease=allow -e ".[tes
 
 - `__init__` builds the client but does not connect it. `start()` connects once.
 - The client constructor raises without an access key, a password and a host.
-- `connect()` passes `handshake_max_retries`. Without a limit, a bad server blocks the call with no end.
+- `start()` passes `handshake_max_retries` to the `connect()` of the client. Without a limit, a bad server blocks the call with no end.
 - `MMostBot.listen` runs in a daemon thread and owns its event loop. Test a change to it in a real thread against the stand-in server.
 - A refused login ends the listener, and the command exits with code 77. Do not try the login again.
 - The identity uses the application name `mattermost-bridge`.

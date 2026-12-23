@@ -56,7 +56,7 @@ sequenceDiagram
 - The reply is `@`, the sender name, ` , ` and the text.
 - The bridge sets the session id `mattermost-<channel id>` on the utterance.
 - When a user joins a channel of the bot, the bot posts `hello @<user>`. When the bot account joins, it posts `Blip Blop, I am a Bot!`.
-- On a `hive.complete_intent_failure` message, the bridge posts `I don't know how to answer that`. OpenVoiceOS does not send this type: its type is `complete_intent_failure`, without `hive.`.
+- On a `hive.complete_intent_failure` message, the bridge posts `I don't know how to answer that`. OpenVoiceOS does not send this type. When it has no match, it sends `ovos.intent.unmatched` or `complete_intent_failure`. The bridge handles neither type, so the bot posts nothing.
 
 ## Connection to Mattermost
 
