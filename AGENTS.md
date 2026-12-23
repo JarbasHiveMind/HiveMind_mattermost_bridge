@@ -8,9 +8,10 @@
 | :--- | :--- |
 | `mattermost_bridge/__init__.py` | `HiveMindMattermostBridge`: connection and message flow |
 | `mattermost_bridge/__main__.py` | `hivemind-mattermost-bridge` command |
-| `mattermost_bridge/mmost.py` | `MMostBot`: `mattermostdriver` login and events |
-| `tests/` | Unit tests; `tests/e2e/` runs a real `hivemind-core` in the test process |
-| `examples/echobot.py` | Script that makes an `MMostBot`; it does not use its `EchoBot` class (issue 56) |
+| `mattermost_bridge/mmost.py` | `MMostBot`: Mattermost login, events and reconnection |
+| `tests/` | Unit tests. `tests/mattermost_standin.py` is a local Mattermost server with TLS |
+| `tests/e2e/` | Round trip through a real `hivemind-core` in the test process |
+| `examples/echobot.py` | Echo bot, an `EchoBot` subclass of `MMostBot` |
 | `Dockerfile`, `wait-for-creds.sh` | Container image |
 | `docs/index.md` | Reading order of the user docs |
 
@@ -24,11 +25,13 @@ uv venv && uv pip install --python .venv/bin/python --prerelease=allow -e ".[tes
 ## Rules
 
 - `__init__` builds the client but does not connect it. `start()` connects once.
+- The client constructor raises without an access key, a password and a host.
 - `connect()` passes `handshake_max_retries`. Without a limit, a bad server blocks the call with no end.
-- `MMostBot.listen` runs in a daemon thread. Test a change to it in a real thread, not only with a mock driver.
+- `MMostBot.listen` runs in a daemon thread and owns its event loop. Test a change to it in a real thread against the stand-in server.
+- A refused login ends the listener, and the command exits with code 77. Do not try the login again.
 - The identity uses the application name `mattermost-bridge`.
 - The server controls which message types the client can send. The bridge sends only `recognizer_loop:utterance`.
-- Post the server answer with only the `@` and sender name prefix. The doubled `@` is issue 55.
+- `MMostBot` removes the `@` from `sender_name`, and `speak()` adds one.
 
 ## Pull requests
 
