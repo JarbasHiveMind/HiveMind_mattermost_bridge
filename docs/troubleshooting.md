@@ -31,7 +31,10 @@ Check `--mail` and `--pswd`. The command exits with code 77. Do not restart it b
 
 ## `Mattermost connection lost`
 
-The bridge cannot reach the Mattermost server, or the connection ended. The line shows the cause, and the bridge tries again. Check `--url`. For a certificate error, see [the server address](account.md#the-server-address).
+The bridge cannot reach the Mattermost server, the connection ended, or the bridge failed to process an event. The line shows the cause, and the bridge logs in again.
+
+- If the cause contains `Can not send messages before opening the websocket connection` or `HandshakeNotComplete`, the bridge did not send the message to the HiveMind server. That message is lost. Check that `hivemind-core listen` runs.
+- For other causes, check `--url`. For a certificate error, see [the server address](account.md#the-server-address).
 
 ## `not a Mattermost server`
 

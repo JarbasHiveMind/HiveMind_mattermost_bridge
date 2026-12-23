@@ -1,6 +1,6 @@
 # AGENTS.md
 
-`HiveMind_mattermost_bridge` is a HiveMind satellite whose input and output are a Mattermost account. It sends each message to `hivemind-core` as `recognizer_loop:utterance` and posts each `speak` in the same channel.
+`HiveMind_mattermost_bridge` is a HiveMind satellite whose input and output are a Mattermost account. It sends each direct message, and each channel post that contains a tag, to `hivemind-core` as `recognizer_loop:utterance`. It ignores its own posts. It posts each `speak` reply in the channel that the message context names.
 
 ## Map
 
