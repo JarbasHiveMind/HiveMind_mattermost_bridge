@@ -7,6 +7,8 @@ bridge's __init__ never tries to build a NodeIdentity.
 """
 from unittest.mock import MagicMock
 
+import pytest
+
 
 def test_import_package_and_version():
     import mattermost_bridge
@@ -133,3 +135,54 @@ def test_inbound_messages_get_distinct_per_channel_sessions():
     assert sid1 == "mattermost-chan1"
     assert sid2 == "mattermost-chan2"
     assert sid1 != sid2
+
+
+def test_the_echo_example_runs_its_own_bot():
+    import runpy
+    from pathlib import Path
+    from unittest.mock import patch
+
+    example = Path(__file__).parents[1] / "examples" / "echobot.py"
+    with patch("mattermost_bridge.mmost.Driver") as driver, \
+            patch("mattermost_bridge.mmost.MMostBot.listen") as listen:
+        bot = runpy.run_path(str(example))["bot"]
+        bot.handle_direct_message("hello", "@alice", "chan123")
+    listen.assert_called_once_with()
+    driver.return_value.posts.create_post.assert_called_once_with(
+        options={"channel_id": "chan123", "message": "hello"})
+
+
+@pytest.mark.parametrize("refused, code", [
+    (False, "the Mattermost listener stopped"),
+    (True, 77),
+])
+def test_the_command_ends_when_the_listener_ends(refused, code):
+    """A refused login has its own code: a restart on it locks the account."""
+    import threading
+    from unittest.mock import patch
+
+    from mattermost_bridge import HiveMindMattermostBridge, __main__
+
+    bridge = HiveMindMattermostBridge(bot=MagicMock(), client=MagicMock())
+    ends = threading.Event()
+    bridge.bot.listen = ends.wait
+    bridge.bot.login_refused = refused
+    bridge.start()
+    argv = ["prog", "--mail", "m", "--pswd", "p", "--url", "chat.example.com"]
+    threading.Timer(0.5, ends.set).start()
+    with patch("sys.argv", argv), \
+            patch.object(__main__, "connect_mattermost_to_hivemind", return_value=bridge), \
+            pytest.raises(SystemExit) as end:
+        __main__.main()
+    assert ends.is_set()
+    assert end.value.code == code
+
+
+def test_stop_ends_the_mattermost_listener():
+    from mattermost_bridge import HiveMindMattermostBridge
+
+    bridge = HiveMindMattermostBridge(bot=MagicMock(), client=MagicMock())
+    bridge.start()
+    bridge.stop()
+    bridge.bot.stop.assert_called_once_with()
+    bridge.client.close.assert_called_once_with()

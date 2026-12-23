@@ -1,6 +1,6 @@
 from mattermost_bridge.mmost import MMostBot
 
-url = "chat.mycroft.ai"
+url = "chat.example.com"
 mail = ""
 pswd = ""
 
@@ -14,5 +14,5 @@ class EchoBot(MMostBot):
         self.send_message(channel_id, message)
 
 
-bot = MMostBot(mail, pswd, url, tags=["@bot"])
+bot = EchoBot(mail, pswd, url, tags=["@bot"])
 bot.listen()

@@ -25,12 +25,12 @@ hivemind-mattermost-bridge \
 | :--- | :--- | :--- |
 | `--mail` | required | Login of the bot account |
 | `--pswd` | required | Password of the bot account |
-| `--url` | required | Host of the Mattermost server, without a scheme |
-| `--tag` | `@bot` | Text that triggers the bot. Repeat it for more tags |
+| `--url` | required | [Address of the Mattermost server](account.md#the-server-address) |
+| `--tag` | `@bot` | Text that triggers the bot in a channel. Repeat it for more tags |
 | `--key` | identity file | HiveMind access key |
 | `--password` | identity file | HiveMind password |
-| `--host` | identity file | Server host. The command adds `ws://` when the value has no scheme |
-| `--port` | `5678` | Server port |
+| `--host` | identity file | HiveMind server. The command adds `ws://` when the value has no `ws://` or `wss://` |
+| `--port` | `5678` | HiveMind server port |
 | `--self-signed` | off | Accept a self-signed certificate of the HiveMind server |
 | `--lang` | `en-us` | Language of the utterances |
 
@@ -46,23 +46,32 @@ sequenceDiagram
     U->>B: post with a tag, or direct message
     B->>S: recognizer_loop:utterance (context channel, user)
     S->>B: speak (context channel, user)
-    B->>U: @@sender , reply
+    B->>U: @sender , reply
 ```
 
-- The bridge takes a channel post that contains a tag, and removes the tag from the text.
-- The bridge takes a direct message without a tag. This works only for some users ([issue 51](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/issues/51)).
+- In a channel, the bridge takes a post that contains a tag.
+- In a direct message, the bridge takes each post. It needs no tag.
+- The bridge removes each tag from the text.
 - The bridge ignores the posts of its own account.
-- The reply is `@`, then the sender name, then ` , ` and the text. Mattermost sends the sender name with `@`, so the reply starts with `@@` ([issue 55](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/issues/55)).
-- The utterance has the session id `mattermost-<channel id>`.
-- On `hive.complete_intent_failure`, the bridge posts `I don't know how to answer that`.
-- When a user joins a channel of the bot, the bot posts `hello @<user>`.
+- The reply is `@`, the sender name, ` , ` and the text.
+- The bridge sets the session id `mattermost-<channel id>` on the utterance.
+- When a user joins a channel of the bot, the bot posts `hello @<user>`. When the bot account joins, it posts `Blip Blop, I am a Bot!`.
+- On a `hive.complete_intent_failure` message, the bridge posts `I don't know how to answer that`. OpenVoiceOS does not send this type: its type is `complete_intent_failure`, without `hive.`.
+
+## Connection to Mattermost
+
+- When the connection to Mattermost fails or ends, the bridge logs in again. It waits 1 second, then doubles the wait after each failure, up to 60 seconds. A successful connection sets the wait back to 1 second.
+- After 60 seconds without an event, the bridge checks that its session is valid.
+- A request to the REST API fails after 30 seconds without an answer.
+- When Mattermost refuses the login, the command exits with code 77.
+
+Do not restart the bridge on code 77, because Mattermost locks an account after repeated failures. In a systemd unit, set `RestartPreventExitStatus=77`.
 
 ## Python use
 
-`start()` connects to the server and starts the listener in a thread. The connection fails after 10 handshake attempts. The `handshake_max_retries` argument changes that number.
+`start()` connects to the HiveMind server and starts the Mattermost listener in a thread. It raises an error when the handshake fails. By default it gives up after 10 retries, and the `handshake_max_retries` argument changes that number. Give `tags`, or the bridge takes no channel post.
 
 ```python
-import time
 from mattermost_bridge import HiveMindMattermostBridge
 
 bridge = HiveMindMattermostBridge(
@@ -71,9 +80,10 @@ bridge = HiveMindMattermostBridge(
     host="ws://192.168.1.100", port=5678,
 )
 bridge.start()
-while True:
-    time.sleep(1)
+bridge.listener.join()
 ```
+
+`stop()` ends the listener and closes the HiveMind connection.
 
 ---
 [← Server setup](setup.md) · [Home](index.md) · [Troubleshooting →](troubleshooting.md)

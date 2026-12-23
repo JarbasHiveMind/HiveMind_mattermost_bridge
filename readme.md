@@ -7,17 +7,15 @@ verify: for f in $(grep -ohE -- "--[a-z][a-z-]*" readme.md | sort -u); do grep -
 see: docs/index.md
 -->
 
-This bridge connects a [Mattermost](https://mattermost.com) account to a [HiveMind](https://github.com/JarbasHiveMind/HiveMind-core) server (`hivemind-core`). A user mentions the bot in a channel. The bridge sends the text to the server, and posts the spoken reply in the same channel. The bridge is a HiveMind satellite.
-
-> **Known defects: the bridge does not receive Mattermost messages.** The listener thread has no event loop ([issue 50](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/issues/50)). The driver also makes a server-side TLS context for the event connection ([issue 54](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/issues/54)). While these issues are open, no message reaches the server.
+This bridge connects a [Mattermost](https://mattermost.com) account to a [HiveMind](https://github.com/JarbasHiveMind/HiveMind-core) server (`hivemind-core`). A user sends a direct message to the account, or writes a tag such as `@bot` in a channel. The bridge sends the text to the server and posts the spoken reply in the same channel. The bridge is a HiveMind satellite.
 
 ![The bridge logo](./mattermost.png)
 
 ## Requirements
 
-- Python 3.10 or later.
-- A `hivemind-core` server that the bridge can reach.
-- A Mattermost server with HTTPS on port 443, and a user account for the bot. See [Mattermost account](docs/account.md).
+- Python 3.10 or later for the bridge.
+- A `hivemind-core` server that the bridge can reach, with an agent behind it.
+- A Mattermost server, and a user account for the bot. See [Mattermost account](docs/account.md).
 
 ## Install
 
@@ -27,27 +25,20 @@ uv pip install --prerelease=allow HiveMind-mattermost-bridge
 
 ## Quickstart
 
-On the server, add a client for the bridge. The command makes the access key and the password:
+On the server, install `hivemind-core`, add a client for the bridge and start the server. `add-client` prints the access key and the password. `--allow` lets the client send the one message type that the bridge sends.
 
 ```bash
+uv pip install --prerelease=allow hivemind-core
 hivemind-core add-client --name mattermost-bridge --allow recognizer_loop:utterance
+hivemind-core listen
 ```
 
-```text
-Database backend: SQLiteDB
-Credentials added to database!
+The server needs an agent that answers. By default it gives each utterance to an OpenVoiceOS messagebus on `127.0.0.1:8181`. With no agent behind the server, the bot gets no answer.
 
-Node ID: 2
-Admin Privileges: False
-Friendly Name: mattermost-bridge
-Access Key: 0f7e1bcf88cc769a7eb1ec8e51dda11d
-Password: 5ee6ad21aceca403e6ba9f6fa6ad1086
-Allowed Message Types: recognizer_loop:utterance
-```
-
-On the bridge machine, store the credentials and start the bridge:
+On the bridge machine, install the bridge, store the credentials and start it:
 
 ```bash
+uv pip install --prerelease=allow HiveMind-mattermost-bridge
 hivemind-client --app mattermost-bridge set-identity \
   --key "<access key>" --password "<password>" --host ws://192.168.1.100
 hivemind-mattermost-bridge \
@@ -62,10 +53,11 @@ In a channel of the bot, write `@bot what time is it?`.
 | Page | What you get there |
 | :--- | :--- |
 | [Index](docs/index.md) | The reading order |
-| [Mattermost account](docs/account.md) | The bot account, the server and who can reach it |
-| [Server setup](docs/setup.md) | The full path from the server to the first reply |
+| [Mattermost account](docs/account.md) | The bot account, the server address and who can reach the bot |
+| [Server setup](docs/setup.md) | The full path from the server to the first reply, and the container |
 | [Configuration](docs/configuration.md) | Options, identity file, message flow |
 | [Troubleshooting](docs/troubleshooting.md) | Errors and their repair |
+| [HiveMind community docs](https://jarbashivemind.github.io/HiveMind-community-docs/integrations/mattermost/) | The page of this bridge in the HiveMind documentation |
 
 ## License
 
