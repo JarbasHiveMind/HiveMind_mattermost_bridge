@@ -59,6 +59,9 @@ class MattermostStandIn:
         self.refused = 0
         self.session = None
         self.session_checks = queue.Queue()
+        self.hold_logins = False
+        self.held = threading.Event()
+        self._closed = threading.Event()
         self._sockets = []
 
         pem = tmp_path / "stand-in.pem"
@@ -101,6 +104,7 @@ class MattermostStandIn:
             pass
 
     def close(self):
+        self._closed.set()
         self._events.shutdown()
         self._rest.shutdown()
         self._rest.server_close()
@@ -135,6 +139,10 @@ class MattermostStandIn:
                 length = int(self.headers.get("Content-Length") or 0)
                 body = json.loads(self.rfile.read(length) or "{}")
                 path = self.path.removeprefix("/api/v4")
+                if path == "/users/login" and standin.hold_logins:
+                    standin.held.set()
+                    standin._closed.wait()
+                    return None
                 if path == "/users/login":
                     if (body["login_id"], body["password"]) != (LOGIN, standin.password):
                         standin.refused += 1

@@ -24,9 +24,17 @@ def connect_mattermost_to_hivemind(mail, pswd, url, tags=None,
     return bridge
 
 
+# EX_NOPERM of sysexits.h
+EXIT_LOGIN_REFUSED = 77
+
+
 def main():
     parser = argparse.ArgumentParser(
-        description="Bridge a Mattermost bot account to a HiveMind node")
+        description="Bridge a Mattermost bot account to a HiveMind node",
+        epilog=f"Exit code {EXIT_LOGIN_REFUSED}: Mattermost refused the login. Do not "
+               "restart the bridge on this code, because Mattermost locks an account "
+               "after repeated failures (systemd: "
+               f"RestartPreventExitStatus={EXIT_LOGIN_REFUSED}).")
     # Mattermost
     parser.add_argument("--mail", required=True,
                         help="Mattermost bot account email / login id")
@@ -65,6 +73,10 @@ def main():
     LOG.info("bridge running; press Ctrl-C to stop")
     try:
         bridge.listener.join()
+        if bridge.bot.login_refused:
+            print("Mattermost refused the login. Correct --mail and --pswd before "
+                  "the next start", file=sys.stderr)
+            sys.exit(EXIT_LOGIN_REFUSED)
         sys.exit("the Mattermost listener stopped")
     except KeyboardInterrupt:
         LOG.info("shutting down")

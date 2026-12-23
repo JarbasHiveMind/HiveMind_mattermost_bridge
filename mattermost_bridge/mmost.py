@@ -23,6 +23,8 @@ MIN_RECONNECT_WAIT = 1
 MAX_RECONNECT_WAIT = 60
 # seconds without an event before the bot asks if its session is still valid
 SESSION_CHECK_INTERVAL = 60
+# seconds without an answer before a request to the REST API fails
+REQUEST_TIMEOUT = 30
 
 
 class LoginRefused(Exception):
@@ -30,7 +32,8 @@ class LoginRefused(Exception):
 
 
 class MMostBot:
-    def __init__(self, mail, pswd, url, tags=None, debug=False):
+    def __init__(self, mail, pswd, url, tags=None, debug=False,
+                 request_timeout=REQUEST_TIMEOUT):
         """``url`` is a host name, or a URL with the scheme, port and path."""
         self.debug = debug
         server = urlsplit(url if "://" in url else "https://" + url)
@@ -45,9 +48,11 @@ class MMostBot:
                        "port": server.port or (443 if server.scheme == "https" else 80),
                        "basepath": server.path.rstrip("/") + "/api/v4",
                        "verify": True,
+                       "request_timeout": request_timeout,
                        "debug": debug}
         self.driver = Driver(self.config)
         self.tags = tags or []
+        self.login_refused = False
         self._stopped = False
         self._loop = None
         self._listener = None
@@ -60,6 +65,7 @@ class MMostBot:
     def listen(self):
         """Receive events until ``stop``. Raises when the login is refused."""
         self._stopped = False
+        self.login_refused = False
         try:
             asyncio.run(self._listen())
         except asyncio.CancelledError:
@@ -98,6 +104,7 @@ class MMostBot:
                 NotEnoughPermissions) as e:
             # not tried again: Mattermost locks an account after a number of
             # failed attempts
+            self.login_refused = True
             raise LoginRefused(f"Mattermost refused the login: {e}") from e
 
     async def _receive_events(self):

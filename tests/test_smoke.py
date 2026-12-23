@@ -7,6 +7,8 @@ bridge's __init__ never tries to build a NodeIdentity.
 """
 from unittest.mock import MagicMock
 
+import pytest
+
 
 def test_import_package_and_version():
     import mattermost_bridge
@@ -150,17 +152,21 @@ def test_the_echo_example_runs_its_own_bot():
         options={"channel_id": "chan123", "message": "hello"})
 
 
-def test_the_command_ends_when_the_listener_ends():
-    """A refused Mattermost login must not leave a process that does nothing."""
+@pytest.mark.parametrize("refused, code", [
+    (False, "the Mattermost listener stopped"),
+    (True, 77),
+])
+def test_the_command_ends_when_the_listener_ends(refused, code):
+    """A refused login has its own code: a restart on it locks the account."""
     import threading
     from unittest.mock import patch
 
-    import pytest
     from mattermost_bridge import HiveMindMattermostBridge, __main__
 
     bridge = HiveMindMattermostBridge(bot=MagicMock(), client=MagicMock())
     ends = threading.Event()
     bridge.bot.listen = ends.wait
+    bridge.bot.login_refused = refused
     bridge.start()
     argv = ["prog", "--mail", "m", "--pswd", "p", "--url", "chat.example.com"]
     threading.Timer(0.5, ends.set).start()
@@ -169,7 +175,7 @@ def test_the_command_ends_when_the_listener_ends():
             pytest.raises(SystemExit) as end:
         __main__.main()
     assert ends.is_set()
-    assert end.value.code == "the Mattermost listener stopped"
+    assert end.value.code == code
 
 
 def test_stop_ends_the_mattermost_listener():

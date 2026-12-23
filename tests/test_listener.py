@@ -110,6 +110,33 @@ def test_websocket_checks_certificate_and_host_name(server, bot, monkeypatch,
     assert not server.listening.is_set()
 
 
+def test_a_login_without_an_answer_is_tried_again(server):
+    bot = MMostBot(LOGIN, PASSWORD, "127.0.0.1", request_timeout=1)
+    server.attach(bot)
+    received = queue.Queue()
+    bot.handle_direct_message = lambda *args: received.put(args)
+    thread = _listen(bot)
+    assert server.listening.wait(20)
+
+    server.listening.clear()
+    server.hold_logins = True
+    server._sockets[-1].close()
+    assert server.held.wait(20)
+    server.hold_logins = False
+
+    assert server.listening.wait(20), "the bot still waits for the first login"
+    server.post(ALICE, "dm-alice", "still there?")
+    assert received.get(timeout=20) == ("still there?", "alice", "dm-alice")
+    bot.stop()
+    thread.join(20)
+    assert not thread.is_alive()
+
+
+def test_requests_have_a_time_limit_by_default():
+    bot = MMostBot(LOGIN, PASSWORD, "chat.example.com")
+    assert bot.driver.client.request_timeout == 30
+
+
 def test_an_ended_session_is_renewed(server, bot, received, monkeypatch):
     """The websocket stays open, so only the session check can find this."""
     monkeypatch.setattr(mmost, "SESSION_CHECK_INTERVAL", 0.2)
@@ -137,6 +164,7 @@ def test_a_refused_first_login_ends_the_listener(server, bot):
     with pytest.raises(LoginRefused, match="Mattermost refused the login: bad login"):
         bot.listen()
     assert (server.logins, server.refused) == (0, 1)
+    assert bot.login_refused
 
 
 def test_a_refused_later_login_ends_the_listener(server, bot):
