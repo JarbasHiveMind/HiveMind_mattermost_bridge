@@ -19,8 +19,8 @@ with an email/login + password (a bot account/token works the same way).
 
 On a server you already run (or are a member of), create a dedicated bot account
 (email/login + password), add it to the **team**, and make it a member of the
-**channel(s)** it should answer in. Note the server host (bare host, no scheme,
-e.g. `chat.example.com`).
+**channel(s)** it should answer in. Note the server host, for
+example `chat.example.com`, or its URL when the port is not 443.
 
 ### Option B — self-host (no external account)
 
@@ -88,7 +88,7 @@ Flags (verify with `hivemind-mattermost-bridge --help`):
 | --- | --- | --- |
 | `--mail` | Mattermost bot login (email) (required) | — |
 | `--pswd` | Mattermost bot password (required) | — |
-| `--url` | Mattermost server host, no scheme (required) | — |
+| `--url` | Mattermost server: a host name (`https` on port 443), or a URL such as `https://chat.example.com:8443` (required) | — |
 | `--tag` | trigger tag, repeatable | `@bot` |
 | `--lang` | utterance language | `en-us` |
 | `--key` / `--password` | HiveMind credentials | from identity file |

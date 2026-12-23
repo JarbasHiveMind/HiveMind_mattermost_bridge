@@ -4,6 +4,7 @@ HiveMind identity (key/password/host/port) defaults to the values stored by
 ``hivemind-client set-identity``; flags override them.
 """
 import argparse
+import sys
 
 from ovos_utils.log import LOG
 
@@ -23,16 +24,25 @@ def connect_mattermost_to_hivemind(mail, pswd, url, tags=None,
     return bridge
 
 
+# EX_NOPERM of sysexits.h
+EXIT_LOGIN_REFUSED = 77
+
+
 def main():
     parser = argparse.ArgumentParser(
-        description="Bridge a Mattermost bot account to a HiveMind node")
+        description="Bridge a Mattermost bot account to a HiveMind node",
+        epilog=f"Exit code {EXIT_LOGIN_REFUSED}: Mattermost refused the login. Do not "
+               "restart the bridge on this code, because Mattermost locks an account "
+               "after repeated failures (systemd: "
+               f"RestartPreventExitStatus={EXIT_LOGIN_REFUSED}).")
     # Mattermost
     parser.add_argument("--mail", required=True,
                         help="Mattermost bot account email / login id")
     parser.add_argument("--pswd", required=True,
                         help="Mattermost bot account password")
     parser.add_argument("--url", required=True,
-                        help="Mattermost server host (no scheme, e.g. chat.example.com)")
+                        help="Mattermost server: a host name (https on port 443), "
+                             "or a URL such as https://chat.example.com:8443")
     parser.add_argument("--tag", dest="tags", action="append", default=None,
                         help="tag that triggers the bot (repeatable, default: @bot)")
     # HiveMind
@@ -54,7 +64,7 @@ def main():
     if host and not host.startswith("ws://") and not host.startswith("wss://"):
         host = "ws://" + host
 
-    connect_mattermost_to_hivemind(
+    bridge = connect_mattermost_to_hivemind(
         mail=args.mail, pswd=args.pswd, url=args.url, tags=args.tags,
         key=args.key, password=args.password, host=host, port=args.port,
         self_signed=args.self_signed, lang=args.lang,
@@ -62,9 +72,12 @@ def main():
 
     LOG.info("bridge running; press Ctrl-C to stop")
     try:
-        import time
-        while True:
-            time.sleep(1)
+        bridge.listener.join()
+        if bridge.bot.login_refused:
+            print("Mattermost refused the login. Correct --mail and --pswd before "
+                  "the next start", file=sys.stderr)
+            sys.exit(EXIT_LOGIN_REFUSED)
+        sys.exit("the Mattermost listener stopped")
     except KeyboardInterrupt:
         LOG.info("shutting down")
 

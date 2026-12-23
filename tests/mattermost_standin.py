@@ -6,6 +6,7 @@ websocket, all with TLS. The REST and websocket sides listen on two ports.
 import datetime
 import ipaddress
 import json
+import queue
 import ssl
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -20,7 +21,6 @@ from websockets.sync.server import serve
 
 LOGIN = "bot@example.com"
 PASSWORD = "not-a-real-password"
-SESSION = "stand-in-session"
 
 
 def _write_certificate(path):
@@ -54,6 +54,14 @@ class MattermostStandIn:
         self.posts = []
         self.posted = threading.Event()
         self.listening = threading.Event()
+        self.password = PASSWORD
+        self.logins = 0
+        self.refused = 0
+        self.session = None
+        self.session_checks = queue.Queue()
+        self.hold_logins = False
+        self.held = threading.Event()
+        self._closed = threading.Event()
         self._sockets = []
 
         pem = tmp_path / "stand-in.pem"
@@ -69,23 +77,34 @@ class MattermostStandIn:
         for server in (self._rest, self._events):
             threading.Thread(target=server.serve_forever, daemon=True).start()
 
+    def end_session(self):
+        """End the login session. The websocket stays open and gets no event."""
+        self.listening.clear()
+        self.session = None
+
     def attach(self, bot):
         """Point the driver of ``bot`` at the two local ports."""
         bot.driver = Driver({**bot.config, "port": self._rest.server_port,
                              "keepalive_delay": 0.1})
         bot.driver.options["port"] = self._events.socket.getsockname()[1]
 
-    def post(self, user_id, channel_id, message):
+    def post(self, user_id, channel_id, message, connection=None):
         """Publish a ``posted`` event, as the server does for each new post."""
+        if self.session is None:
+            return
         event = {"event": "posted",
                  "data": {"post": json.dumps({"id": "p", "message": message,
                                               "channel_id": channel_id,
                                               "user_id": user_id}),
                           "sender_name": "@" + self.users[user_id]},
                  "broadcast": {"channel_id": channel_id}, "seq": 1}
-        self._sockets[-1].send(json.dumps(event))
+        try:
+            (connection or self._sockets[-1]).send(json.dumps(event))
+        except ConnectionClosed:
+            pass
 
     def close(self):
+        self._closed.set()
         self._events.shutdown()
         self._rest.shutdown()
         self._rest.server_close()
@@ -93,7 +112,7 @@ class MattermostStandIn:
     def _websocket(self, websocket):
         challenge = json.loads(websocket.recv())
         if challenge["action"] != "authentication_challenge" or \
-                challenge["data"]["token"] != SESSION:
+                challenge["data"]["token"] != self.session:
             return
         self._sockets.append(websocket)
         websocket.send(json.dumps({"event": "hello", "data": {},
@@ -120,13 +139,23 @@ class MattermostStandIn:
                 length = int(self.headers.get("Content-Length") or 0)
                 body = json.loads(self.rfile.read(length) or "{}")
                 path = self.path.removeprefix("/api/v4")
+                if path == "/users/login" and standin.hold_logins:
+                    standin.held.set()
+                    standin._closed.wait()
+                    return None
                 if path == "/users/login":
-                    if (body["login_id"], body["password"]) != (LOGIN, PASSWORD):
+                    if (body["login_id"], body["password"]) != (LOGIN, standin.password):
+                        standin.refused += 1
                         return self.reply(401, {"message": "bad login"})
-                    return self.reply(200, standin.user(standin.bot_id), Token=SESSION)
-                if self.headers.get("Authorization") != f"Bearer {SESSION}":
+                    standin.logins += 1
+                    standin.session = f"stand-in-session-{standin.logins}"
+                    return self.reply(200, standin.user(standin.bot_id),
+                                      Token=standin.session)
+                if self.headers.get("Authorization") != f"Bearer {standin.session}":
                     return self.reply(401, {"message": "no session"})
                 _, kind, *rest = path.split("/")
+                if rest == ["me"]:
+                    standin.session_checks.put(self.headers["Authorization"])
                 if kind == "users":
                     user_id = standin.bot_id if rest[0] == "me" else rest[0]
                     return self.reply(200, standin.user(user_id))

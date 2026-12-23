@@ -79,7 +79,7 @@ CLI flags (`hivemind-mattermost-bridge --help`):
 | --- | --- | --- |
 | `--mail` | Mattermost bot account login (email) | — |
 | `--pswd` | Mattermost bot account password | — |
-| `--url` | Mattermost server host (no scheme) | — |
+| `--url` | Mattermost server: a host name (`https` on port 443), or a URL such as `https://chat.example.com:8443` | — |
 | `--tag` | Trigger tag; messages containing one are forwarded (repeatable) | `@bot` |
 | `--host` | HiveMind hub host (e.g. `ws://127.0.0.1`) | from identity file |
 | `--port` | HiveMind hub port | `5678` |
@@ -91,7 +91,7 @@ CLI flags (`hivemind-mattermost-bridge --help`):
 ## Troubleshooting
 
 - **Bot never answers** — confirm the bot account is a member of the channel and the message contains a trigger tag; confirm the hub is reachable and the access key is registered (`hivemind-core list-clients`).
-- **Mattermost login fails** — check `url` is the bare host (no `https://`) and the bot login/password are correct.
+- **Mattermost login fails** — check `--url`, `--mail` and `--pswd`. After a refused login the bridge exits with code 77. Do not restart it on this code, because Mattermost locks an account after repeated failures (systemd: `RestartPreventExitStatus=77`).
 - **No reply posted** — replies are routed by channel and user context; the hub must echo those context keys and produce a `speak` for the answer to land.
 - **Bridge connects but never replies** — the client is registered but not whitelisted. Run `hivemind-core allow-msg recognizer_loop:utterance mattermost-bridge` and `hivemind-core allow-msg speak mattermost-bridge` on the hub.
 - **`invalid api key` at connect time** — the hub rejected the handshake, usually because the bridge or `hivemind-bus-client` is older than the hub. Upgrade the bridge.

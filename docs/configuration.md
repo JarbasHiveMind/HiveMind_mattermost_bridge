@@ -8,8 +8,10 @@ The bridge needs Mattermost bot credentials and a HiveMind access key, passed as
 | --- | --- |
 | `--mail` | The bot account's login (email). |
 | `--pswd` | The bot account's password. |
-| `--url` | The Mattermost server host, without a scheme (for example `chat.example.com`). The driver connects over HTTPS on port 443. |
+| `--url` | Mattermost server: a host name (`https` on port 443), or a URL such as `https://chat.example.com:8443`. With `http`, the password is sent without encryption. |
 | `--tag` | Trigger tag (repeatable). A channel post containing any tag is treated as a mention; the tag is stripped before forwarding. Default `@bot`. |
+
+The command exits with code 77 when Mattermost refuses the login. Do not restart the bridge on this code, because Mattermost locks an account after repeated failures. In a systemd unit, set `RestartPreventExitStatus=77`.
 
 Direct messages to the bot are always forwarded regardless of tags.
 

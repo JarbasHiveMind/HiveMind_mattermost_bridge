@@ -146,9 +146,7 @@ def test_round_trip_mattermost_to_hivemind_and_back(tmp_path, monkeypatch,
         assert [[u.strip() for u in utt] for utt in utterances] == [["what is the weather?"]]
         (reply_channel, reply), = standin.posts
         assert reply_channel == channel_id
-        assert "alice" in reply
-        assert reply.endswith(reply_text)
-        bot.driver.disconnect()
+        assert reply == f"@alice , {reply_text}"
     finally:
         bridge.stop()
         standin.close()
