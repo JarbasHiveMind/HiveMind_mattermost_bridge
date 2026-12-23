@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.7a1](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/tree/0.2.7a1) (2026-12-23)
+
+[Full Changelog](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/compare/0.2.6a1...0.2.7a1)
+
+**Merged pull requests:**
+
+- fix: renew an ended Mattermost session and accept a server URL [\#59](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/pull/59) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.2.6a1](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/tree/0.2.6a1) (2026-12-22)
 
 [Full Changelog](https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge/compare/0.2.5a1...0.2.6a1)
