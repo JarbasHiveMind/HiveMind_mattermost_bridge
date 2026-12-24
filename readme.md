@@ -1,105 +1,64 @@
 # HiveMind Mattermost Bridge
+<!-- agent-hint
+covers: what the bridge is, how to install it and one quickstart
+source: mattermost_bridge/__main__.py, pyproject.toml
+generated: no
+verify: for f in $(grep -ohE -- "--[a-z][a-z-]*" readme.md | sort -u); do grep -qF -- "\"$f\"" mattermost_bridge/__main__.py || case $f in --app|--shared|--name|--allow|--allow-weak-password|--access-key|--prerelease|--key|--password|--host|--port|--publish) ;; *) exit 1;; esac; done
+see: docs/index.md
+-->
 
-Relay a [Mattermost](https://mattermost.com) bot account to a [HiveMind](https://github.com/JarbasHiveMind/HiveMind-core) hub.
+This bridge connects a [Mattermost](https://mattermost.com) account to a [HiveMind](https://github.com/JarbasHiveMind/HiveMind-core) server (`hivemind-core`). A user sends a direct message to the account, or writes a tag such as `@bot` in a channel. The bridge sends the text to the server and posts the spoken reply in the same channel. The bridge is a HiveMind satellite.
 
-The bridge is a HiveMind **satellite** whose input and output are Mattermost chat instead of a microphone. Mentions and direct messages to the bot become utterances sent to the hub; the hub's spoken reply is posted back to the originating channel. Any HiveMind hub (and the OVOS skills behind it) becomes reachable as a Mattermost chatbot.
+![The bridge logo](./mattermost.png)
 
-```
-Mattermost channel  ⇄  HiveMind_mattermost_bridge  ⇄  HiveMind hub  ⇄  OVOS skills
-```
+## Requirements
 
-![](./mattermost.png)
-![](./bridge.png)
-
-## Prerequisites
-
-- A running **HiveMind hub** ([hivemind-core](https://github.com/JarbasHiveMind/HiveMind-core)) reachable over the network, and a **HiveMind access key** for this bridge (`hivemind-core add-client`).
-- A **Mattermost server** and a **bot user account** on it (an email/login and password the bridge logs in with). The bot must be a member of the channels it should answer in.
-- Python 3.10+.
+- Python 3.10 or later for the bridge.
+- A `hivemind-core` server that the bridge can reach, with an agent behind it.
+- A Mattermost server, and a user account for the bot. See [Mattermost account](docs/account.md).
 
 ## Install
 
 ```bash
-git clone https://github.com/JarbasHiveMind/HiveMind_mattermost_bridge
-cd HiveMind_mattermost_bridge
-pip install .
+uv pip install --prerelease=allow HiveMind-mattermost-bridge
 ```
-
-This installs the `hivemind-mattermost-bridge` console script.
-
-Dependencies: `hivemind-bus-client`, `mattermostdriver`, `ovos-utils`, `ovos-bus-client`.
 
 ## Quickstart
 
-**1. Register the bridge on the hub** (where `hivemind-core` is installed):
+On the server, install `hivemind-core`, add a client for the bridge and start the server. `add-client` prints the access key and the password. `--allow` lets the client send the one message type that the bridge sends.
 
 ```bash
-hivemind-core add-client --name mattermost-bridge \
-  --access-key "your-access-key" --password "your-password"
+uv pip install --prerelease=allow hivemind-core
+hivemind-core add-client --name mattermost-bridge --allow recognizer_loop:utterance
+hivemind-core listen
 ```
 
-A new client is registered but mute: the hub denies every message type until you whitelist it. Do this next, or the bridge will connect and never answer:
+The server needs an agent that answers. By default it gives each utterance to an OpenVoiceOS messagebus on `127.0.0.1:8181`. With no agent behind the server, the bot gets no answer.
+
+On the bridge machine, install the bridge, store the credentials and start it:
 
 ```bash
-hivemind-core allow-msg recognizer_loop:utterance mattermost-bridge
-hivemind-core allow-msg speak mattermost-bridge
-```
-
-If you run more than one bridge on the same host, give each its own credentials with `hivemind-client --app mattermost-bridge set-identity`. Bridges sharing an identity share a Noise session pin, and the hub treats reconnects from either as the same client, breaking encryption for both.
-
-**2. Run the bridge.** Pass Mattermost credentials and HiveMind identity as flags (HiveMind key/password/host default to the values stored by `hivemind-client --app mattermost-bridge set-identity`):
-
-```bash
+uv pip install --prerelease=allow HiveMind-mattermost-bridge
+hivemind-client --app mattermost-bridge set-identity \
+  --key "<access key>" --password "<password>" --host ws://192.168.1.100
 hivemind-mattermost-bridge \
-  --mail bot@example.com \
-  --pswd bot-password \
-  --url chat.example.com \
-  --tag @bot \
-  --host ws://127.0.0.1 \
-  --port 5678 \
-  --key your-access-key \
-  --password your-hivemind-password
+  --mail bot@example.com --pswd "<bot password>" \
+  --url chat.example.com --tag @bot
 ```
 
-Or run as a module: `python -m mattermost_bridge --help`.
-
-**3. Send a message.** In a channel the bot is in, mention it:
-
-```
-@bot what time is it?
-```
-
-The bridge forwards the message to the hub and posts the hub's reply back to the channel.
-
-## Configuration
-
-CLI flags (`hivemind-mattermost-bridge --help`):
-
-| Flag | Description | Default |
-| --- | --- | --- |
-| `--mail` | Mattermost bot account login (email) | — |
-| `--pswd` | Mattermost bot account password | — |
-| `--url` | Mattermost server: a host name (`https` on port 443), or a URL such as `https://chat.example.com:8443` | — |
-| `--tag` | Trigger tag; messages containing one are forwarded (repeatable) | `@bot` |
-| `--host` | HiveMind hub host (e.g. `ws://127.0.0.1`) | from identity file |
-| `--port` | HiveMind hub port | `5678` |
-| `--key` | HiveMind access key | from identity file |
-| `--password` | HiveMind password | from identity file |
-| `--self-signed` | Accept self-signed SSL certificates | off |
-| `--lang` | Utterance language | `en-us` |
-
-## Troubleshooting
-
-- **Bot never answers** — confirm the bot account is a member of the channel and the message contains a trigger tag; confirm the hub is reachable and the access key is registered (`hivemind-core list-clients`).
-- **Mattermost login fails** — check `--url`, `--mail` and `--pswd`. After a refused login the bridge exits with code 77. Do not restart it on this code, because Mattermost locks an account after repeated failures (systemd: `RestartPreventExitStatus=77`).
-- **No reply posted** — replies are routed by channel and user context; the hub must echo those context keys and produce a `speak` for the answer to land.
-- **Bridge connects but never replies** — the client is registered but not whitelisted. Run `hivemind-core allow-msg recognizer_loop:utterance mattermost-bridge` and `hivemind-core allow-msg speak mattermost-bridge` on the hub.
-- **`invalid api key` at connect time** — the hub rejected the handshake, usually because the bridge or `hivemind-bus-client` is older than the hub. Upgrade the bridge.
-- **"reconnect worker already running" in the log** — a known issue in older `hivemind-bus-client` releases when a dropped connection retries overlap. Fixed upstream; upgrade `hivemind-bus-client` and the bridge.
-- **Handshake fails after the hub was reinstalled or the client's key changed** — the bridge is holding a stale Noise session pin. Clear it on the hub with `hivemind-core reset-noise-pin mattermost-bridge` and restart the bridge.
+In a channel of the bot, write `@bot what time is it?`.
 
 ## Documentation
 
-- **[Operator setup](docs/operator-setup.md)** — getting the bot's Mattermost account (or self-hosting `mattermost-preview`), registering the bridge on a HiveMind hub, the run command, and live e2e.
+| Page | What you get there |
+| :--- | :--- |
+| [Index](docs/index.md) | The reading order |
+| [Mattermost account](docs/account.md) | The bot account, the server address and who can reach the bot |
+| [Server setup](docs/setup.md) | The full path from the server to the first reply, and the container |
+| [Configuration](docs/configuration.md) | Options, identity file, message flow |
+| [Troubleshooting](docs/troubleshooting.md) | Errors and their repair |
+| [HiveMind community docs](https://jarbashivemind.github.io/HiveMind-community-docs/integrations/mattermost/) | The page of this bridge in the HiveMind documentation |
 
-See also [`docs/`](docs/) for a full setup walkthrough, a configuration reference, and worked examples.
+## License
+
+Apache 2.0. See [LICENSE](LICENSE).

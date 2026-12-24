@@ -1,42 +1,89 @@
-# Configuration & Credentials Reference
+# Configuration
+<!-- agent-hint
+covers: each option of the command, which messages the bridge takes and what it posts
+source: mattermost_bridge/__main__.py, mattermost_bridge/__init__.py, mattermost_bridge/mmost.py
+generated: no
+verify: for f in $(grep -ohE -- "--[a-z][a-z-]*" docs/configuration.md | sort -u); do grep -qF -- "\"$f\"" mattermost_bridge/__main__.py || case $f in --app|--shared|--name|--allow|--allow-weak-password|--access-key|--prerelease|--key|--password|--host|--port|--publish) ;; *) exit 1;; esac; done
+see: troubleshooting.md
+-->
 
-The bridge needs Mattermost bot credentials and a HiveMind access key, passed as flags to the `hivemind-mattermost-bridge` console script (HiveMind identity flags fall back to `hivemind-client --app mattermost-bridge set-identity`).
+This page lists the options of `hivemind-mattermost-bridge` and tells you how a message moves through the bridge. `python -m mattermost_bridge` runs the same command.
 
-## Mattermost credentials
+## Example
 
-| Flag | Meaning |
-| --- | --- |
-| `--mail` | The bot account's login (email). |
-| `--pswd` | The bot account's password. |
-| `--url` | Mattermost server: a host name (`https` on port 443), or a URL such as `https://chat.example.com:8443`. With `http`, the password is sent without encryption. |
-| `--tag` | Trigger tag (repeatable). A channel post containing any tag is treated as a mention; the tag is stripped before forwarding. Default `@bot`. |
+```bash
+hivemind-mattermost-bridge \
+  --mail bot@example.com --pswd "<bot password>" --url chat.example.com \
+  --tag @bot --tag @assistant \
+  --key "<access key>" --password "<password>" --host 192.168.1.100 --port 5678 \
+  --lang en-us
+```
 
-The command exits with code 77 when Mattermost refuses the login. Do not restart the bridge on this code, because Mattermost locks an account after repeated failures. In a systemd unit, set `RestartPreventExitStatus=77`.
+## Options
 
-Direct messages to the bot are always forwarded regardless of tags.
+| Option | Default | Effect |
+| :--- | :--- | :--- |
+| `--mail` | required | Login of the bot account |
+| `--pswd` | required | Password of the bot account |
+| `--url` | required | [Address of the Mattermost server](account.md#the-server-address) |
+| `--tag` | `@bot` | Text that triggers the bot in a channel. Repeat it for more tags |
+| `--key` | identity file | HiveMind access key |
+| `--password` | identity file | HiveMind password |
+| `--host` | identity file | HiveMind server. The command adds `ws://` when the value has no `ws://` or `wss://` |
+| `--port` | `5678` | HiveMind server port |
+| `--self-signed` | off | Accept a self-signed certificate of the HiveMind server |
+| `--lang` | `en-us` | Language of the utterances |
 
-## HiveMind credentials
+The identity file is `~/.config/hivemind/mattermost-bridge/_identity.json`. If it does not exist and the shared `~/.config/hivemind/_identity.json` exists, the bridge reads the shared file.
 
-| Flag | Meaning | Default |
-| --- | --- | --- |
-| `--host` | HiveMind hub host (e.g. `ws://127.0.0.1`). | from identity file |
-| `--port` | HiveMind hub port. | `5678` |
-| `--key` | HiveMind access key from `hivemind-core add-client`. | from identity file |
-| `--password` | HiveMind password. | from identity file |
-| `--self-signed` | Accept self-signed SSL certificates. | off |
+## Message flow
 
-## Reply routing
+```mermaid
+sequenceDiagram
+    participant U as Mattermost user
+    participant B as Bridge
+    participant S as hivemind-core
+    U->>B: post with a tag, or direct message
+    B->>S: recognizer_loop:utterance (context channel, user)
+    S->>B: speak (context channel, user)
+    B->>U: @sender , reply
+```
 
-When the bridge forwards a message it tags the HiveMind context with:
+- In a channel, the bridge takes a post that contains a tag.
+- In a direct message, the bridge takes each post. It needs no tag.
+- The bridge removes each tag from the text.
+- The bridge ignores the posts of its own account.
+- The reply is `@`, the sender name, ` , ` and the text.
+- The bridge sets the session id `mattermost-<channel id>` on the utterance.
+- When a user joins a channel of the bot, the bot posts `hello @<user>`. When the bot account joins, it posts `Blip Blop, I am a Bot!`.
+- On a `hive.complete_intent_failure` message, the bridge posts `I don't know how to answer that`. OpenVoiceOS does not send this type. When it has no match, it sends `ovos.intent.unmatched` or `complete_intent_failure`. The bridge handles neither type, so the bot posts nothing.
 
-- `channel` — the Mattermost channel id
-- `user.mattermost_username` — the sender's username
+## Connection to Mattermost
 
-The hub echoes these on its `speak` reply, and the bridge uses them to post the answer (prefixed with `@username`) back to the originating channel. A `speak` reply missing the `channel` context is dropped.
+- When the connection to Mattermost fails or ends, the bridge logs in again. It waits 1 second, then doubles the wait after each failure, up to 60 seconds. A successful connection sets the wait back to 1 second.
+- After 60 seconds without an event, the bridge checks that its session is valid.
+- A request to the REST API fails after 30 seconds without an answer.
+- When Mattermost refuses the login, the command exits with code 77.
 
-## Trigger and dispatch flow
+Do not restart the bridge on code 77, because Mattermost locks an account after repeated failures. In a systemd unit, set `RestartPreventExitStatus=77`.
 
-1. The bot's websocket receives a `posted` event.
-2. If the post is a direct message to the bot, it is forwarded.
-3. Otherwise, if the post contains a trigger tag, it is treated as a mention and forwarded with the tag stripped.
-4. Posts from the bot itself are ignored.
+## Python use
+
+`start()` connects to the HiveMind server and starts the Mattermost listener in a thread. It raises an error when the handshake fails. By default it gives up after 10 retries, and the `handshake_max_retries` argument changes that number. Give `tags`, or the bridge takes no channel post.
+
+```python
+from mattermost_bridge import HiveMindMattermostBridge
+
+bridge = HiveMindMattermostBridge(
+    mail="bot@example.com", pswd="<bot password>", url="chat.example.com",
+    tags=["@bot"], key="<access key>", password="<password>",
+    host="ws://192.168.1.100", port=5678,
+)
+bridge.start()
+bridge.listener.join()
+```
+
+`stop()` ends the listener and closes the HiveMind connection.
+
+---
+[← Server setup](setup.md) · [Home](index.md) · [Troubleshooting →](troubleshooting.md)
